@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "check": "npm run typecheck && npm run test",
-    "cf:build": "opennextjs-cloudflare build",
+    "cf:build": "opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion",
     "cf:preview": "dotenv -e .env.local -- sh -c 'npm run cf:build && opennextjs-cloudflare preview'",
     "cf:deploy:ci": "npm run cf:build && opennextjs-cloudflare deploy",
     "cf:deploy": "dotenv -e .env.local -- npm run cf:deploy:ci",
