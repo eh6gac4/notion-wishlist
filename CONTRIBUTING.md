@@ -33,7 +33,7 @@ git switch -c <prefix>/<short-description>
 
 - スコープを 1 PR に閉じる（複数の関心事を 1 PR に混ぜない）
 - 既存の構造（`app/`, `components/`, `lib/`）に従う
-- Notion API への依存は `lib/store.ts` を経由（`lib/notion.ts` / `lib/mock.ts` を直接呼ばない）
+- データ層は `lib/store.ts` を経由（`lib/d1.ts` / `lib/mock.ts` を直接呼ばない）
 
 ## 3. `/simplify` で自己レビュー
 
@@ -125,7 +125,7 @@ GitHub Actions（`.github/workflows/ci.yml`）が PR で自動的に下記を実
 ```
 app/                Next.js App Router
 components/         React コンポーネント
-lib/                Notion クライアント・mock・型・store ファサード
+lib/                D1・モック・型・store ファサード
 tests/
   unit/             Vitest（jsdom）
   e2e/              Playwright
@@ -137,9 +137,7 @@ tests/
 `.env.local`（gitignore 済）に:
 
 ```
-NOTION_TOKEN=...
-NOTION_DATABASE_ID=...
-USE_MOCK_DATA=0   # 1 にすればトークン無しでメモリ内ダミーデータで動く
+USE_MOCK_DATA=1   # 未設定でもモック。D1 を使う場合は 0 を指定
 ```
 
 Workers ランタイムでローカル動作確認したい場合は `.dev.vars` を別途用意する（`.dev.vars.example` をコピー）。
@@ -162,5 +160,4 @@ CLOUDFLARE_API_TOKEN=...
 CLOUDFLARE_ACCOUNT_ID=...
 ```
 
-`NOTION_TOKEN` は `npm run cf:secret -- NOTION_TOKEN` で 1 度だけ登録すればよい
-（`wrangler.jsonc` の `vars` には**書かない**。漏れると平文で公開されるため）。
+D1 のスキーマは `migrations/` で管理する。初回の適用手順は README を参照。

@@ -4,7 +4,7 @@ import type {
   WishItemInput,
   WishItemPatch,
 } from "./types";
-import { formatTimestampJa } from "./notion";
+import { formatTimestampJa } from "./format";
 
 type Store = {
   items: Map<string, WishItem>;
@@ -114,6 +114,14 @@ export async function listItemsMock(): Promise<WishItem[]> {
   return Array.from(store.items.values()).sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt)
   );
+}
+
+export async function getItemMock(id: string): Promise<WishItem> {
+  const item = getStore().items.get(id);
+  if (!item) {
+    throw new Error(`item not found: ${id}`);
+  }
+  return item;
 }
 
 export async function createItemMock(

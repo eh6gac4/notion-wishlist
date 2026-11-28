@@ -4,7 +4,7 @@ import { analyzeItem, createItem, listAnalyses } from "@/lib/store";
 const globalRef = globalThis as unknown as { __wishlistMockStore?: unknown };
 
 beforeAll(() => {
-  // モックモードを強制（NOTION_TOKEN/DB_ID 不在時は自動だが明示）
+  // モックモードを明示する。
   process.env.USE_MOCK_DATA = "1";
 });
 

@@ -4,7 +4,7 @@ This file provides guidance to AI coding assistants (such as Antigravity) when w
 
 ## プロジェクト概要
 
-Notion データベース「🛒 Wishlist」の Web クライアント。Notion DB が正本（Source of Truth）で、`NOTION_TOKEN` をサーバ側に閉じ込めるため、Route Handlers が Notion API を仲介する。スタックは Next.js 15 App Router + React 19 + Tailwind、認証は NextAuth v5 (Credentials)、本番は `@opennextjs/cloudflare` 経由で Cloudflare Workers にデプロイ。
+欲しいものリストの Web アプリ。Cloudflare D1 が正本（Source of Truth）で、サーバー側のデータ層が `DB` バインディングから読み書きする。スタックは Next.js 15 App Router + React 19 + Tailwind、認証は NextAuth v5 (Credentials)、本番は `@opennextjs/cloudflare` 経由で Cloudflare Workers にデプロイ。
 
 UI・コメント・ドキュメントは日本語。編集時はこれに合わせること。
 
@@ -30,7 +30,7 @@ npx playwright test -g "テスト名"
 npm run cf:preview   # build + workerd でローカル実行
 npm run cf:deploy    # build + wrangler deploy
 npm run cf:typegen   # wrangler.jsonc を編集したら worker-configuration.d.ts を再生成
-npm run cf:secret -- NOTION_TOKEN  # Workers の secret を登録
+npm run cf:secret -- GEMINI_API_KEY  # Workers の secret を登録
 ```
 
 CI（`.github/workflows/ci.yml`）は PR ごとに `verify`（typecheck → test → `USE_MOCK_DATA=1` での build）と `e2e` を走らせる。両方 green でないとマージ不可。
@@ -39,23 +39,21 @@ CI（`.github/workflows/ci.yml`）は PR ごとに `verify`（typecheck → test
 
 ### データ層 — 必ず `lib/store.ts` を経由する
 
-`lib/store.ts` は薄いファサードで、`lib/env.ts` の `isMockMode()` を見て `lib/notion.ts`（実 Notion API）か `lib/mock.ts`（メモリ内ストア）に振り分ける。**Route Handler とコンポーネントは `lib/store.ts` から import すること。`notion.ts` / `mock.ts` を直接呼ばない** — 型では強制されないが規約として守る。
+`lib/store.ts` は `lib/env.ts` の `isMockMode()` を見て `lib/d1.ts`（D1）か `lib/mock.ts`（メモリ内ストア）に振り分ける。**Route Handler とコンポーネントは `lib/store.ts` から import すること。**
 
-`isMockMode()` は `USE_MOCK_DATA=1` の時、または `USE_MOCK_DATA=0` が未設定で `NOTION_TOKEN` か `NOTION_DATABASE_ID` のどちらかが欠けている時に `true` を返す。だから `npm run dev` は資格情報なしでそのまま動くし、Playwright も同じモック経路で走る。
+`USE_MOCK_DATA` が未設定、`1`、または `true` の場合はモックで動く。素の `npm run dev` と Playwright はこの経路を使う。`0` または `false` を明示すると D1 を使い、`DB` が取得できなければエラーを返す。
 
 モックストアは `globalThis.__wishlistMockStore` に置いてあるので Next.js の dev ホットリロードでは生き残るが、サーバ完全再起動でリセットされる。
 
-### Notion プロパティのマッピング
+### D1 スキーマとデータ移行
 
-`lib/types.ts` に `WishItem` と日本語の選択肢ラベル（`STATUSES = ["検討中", "購入予定", "購入済み", "保留", "却下"]`、`PRIORITIES = ["高", "中", "低"]`）がハードコードされている。実 Notion DB の選択肢名が違う場合はこの定数を変える — 文字列はそのまま Notion API に流れる。
+スキーマは `migrations/` に置く。`items` にアイテムを格納し、アーカイブは `archived = 1` で一覧から除外する。`analyses` に分析履歴を追記し、挿入順で取得する。ステータスと優先度の選択肢は `lib/types.ts` に定義する。
 
-`lib/notion.ts` が `WishItem` ↔ Notion `PageObjectResponse` を変換する。プロパティ名のデフォルトは日本語（`品名`, `URL`, `価格`, `ステータス`, `優先度`, `購入予定日`）だが、それぞれ `NOTION_PROP_*` 環境変数で上書きできる（`PROPS` を参照）。アーカイブは `pages.update({ archived: true })` で、完全削除ではない。
+既存の Notion データは、移行作業時に `scripts/migrate-from-notion.mjs` で D1 用の SQL に変換できる。実行方法は README を参照。
 
-### Cloudflare Workers の落とし穴
+### Cloudflare Workers の設定
 
-`lib/notion.ts` は Notion クライアントを `fetch: (url, init) => globalThis.fetch(url, init)` で生成している。SDK 既定の `node-fetch` 経路は workerd の `nodejs_compat` で落ちるので、Notion クライアントを触る時にこれを消さないこと。
-
-`wrangler.jsonc` には公開して良い設定だけ `vars` に入れる（`NOTION_DATABASE_ID`, `USE_MOCK_DATA`）。`NOTION_TOKEN` は必ず `wrangler secret put` で登録する — `vars` に入れない。`wrangler.jsonc` を編集したら `npm run cf:typegen` を実行する。
+`wrangler.jsonc` の `d1_databases` で `DB` をバインドし、`vars` の `USE_MOCK_DATA=0` で本番の D1 を有効にする。秘密値は `wrangler secret put` で登録する。`wrangler.jsonc` を編集したら `npm run cf:typegen` を実行する。
 
 ### 認証
 
