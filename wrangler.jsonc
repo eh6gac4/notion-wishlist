@@ -15,8 +15,15 @@
   "routes": [
     { "pattern": "wish.eh6gac4.work", "custom_domain": true }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "notion-wishlist",
+      "database_id": "f95f512b-7243-4e6a-8401-33cec4325dee",
+      "migrations_dir": "migrations"
+    }
+  ],
   "vars": {
-    "NOTION_DATABASE_ID": "31a1690d811d45f7895dfe9ff0adf29b",
     "USE_MOCK_DATA": "0"
   }
 }
